@@ -1,9 +1,9 @@
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 from package_system import MANIFEST, build, parse_manifest
 
@@ -14,13 +14,16 @@ class ManifestTests(unittest.TestCase):
         self.data = json.loads(self.raw)
 
     def test_published_system(self):
-        self.assertEqual(parse_manifest(self.raw), {
-            "formatVersion": 1,
-            "id": "shattered-worlds",
-            "name": "Осколки миров",
-            "revision": 1,
-            "roundSeconds": 12,
-        })
+        self.assertEqual(
+            parse_manifest(self.raw),
+            {
+                "formatVersion": 1,
+                "id": "shattered-worlds",
+                "name": "Осколки миров",
+                "revision": 1,
+                "roundSeconds": 12,
+            },
+        )
 
     def test_all_fields_are_required(self):
         for key in self.data:
@@ -46,7 +49,10 @@ class ManifestTests(unittest.TestCase):
 
     def test_loader_rejects_invalid_json_shape_encoding_and_duplicate_keys(self):
         for raw in (
-            b"null", b'{"oops":', b'\xff', self.raw + b"{}",
+            b"null",
+            b'{"oops":',
+            b"\xff",
+            self.raw + b"{}",
             json.dumps(list(self.data.values())).encode(),
             b'{"revision": 1,' + self.raw[1:],
         ):
@@ -54,7 +60,7 @@ class ManifestTests(unittest.TestCase):
                 parse_manifest(raw)
 
     def test_loader_accepts_other_systems_and_integer_limits(self):
-        draft = dict(self.data, id="example-2", revision=2**32-1, roundSeconds=2**64-1)
+        draft = dict(self.data, id="example-2", revision=2**32 - 1, roundSeconds=2**64 - 1)
         self.assertEqual(parse_manifest(json.dumps(draft).encode()), draft)
 
     def test_package_refuses_another_system_or_wrong_duration(self):

@@ -2,9 +2,9 @@
 
 import hashlib
 import json
-from pathlib import Path
 import re
 import zipfile
+from pathlib import Path
 
 MANIFEST = Path(__file__).with_name("system.json")
 FIELDS = {"formatVersion", "id", "name", "revision", "roundSeconds"}
@@ -24,8 +24,11 @@ def parse_manifest(raw: bytes) -> dict:
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
     if not isinstance(data, dict) or data.keys() != FIELDS:
         raise ValueError(f"expected exactly {sorted(FIELDS)}")
-    for field, maximum in (("formatVersion", 1), ("revision", 2**32 - 1),
-                           ("roundSeconds", 2**64 - 1)):
+    for field, maximum in (
+        ("formatVersion", 1),
+        ("revision", 2**32 - 1),
+        ("roundSeconds", 2**64 - 1),
+    ):
         value = data[field]
         # JSON booleans are Python int subclasses but are never valid counts.
         if type(value) is not int or not 1 <= value <= maximum:
