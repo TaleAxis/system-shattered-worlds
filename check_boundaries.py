@@ -32,6 +32,10 @@ def check_archive(path: Path, manifest: bytes) -> None:
         mode = entry.external_attr >> 16
         if not stat.S_ISREG(mode) or mode & 0o111:
             raise ValueError("system.json must be a non-executable regular file")
+        if entry.date_time != (1980, 1, 1, 0, 0, 0):
+            raise ValueError("system.json must use the fixed ZIP timestamp")
+        if entry.compress_type != zipfile.ZIP_STORED:
+            raise ValueError("store system.json without compression")
         if entry.file_size != len(manifest) or archive.read(entry) != manifest:
             raise ValueError("packaged data differs from the validated source")
 

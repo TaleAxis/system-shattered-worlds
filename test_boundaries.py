@@ -48,3 +48,16 @@ class BoundaryTests(unittest.TestCase):
                 package.writestr("plugin.js", "run()")
             with self.assertRaises(ValueError):
                 check_archive(archive, raw)
+
+    def test_archive_rejects_variable_timestamps_and_compression(self):
+        raw = MANIFEST.read_bytes()
+        with tempfile.TemporaryDirectory() as temp:
+            archive = Path(temp) / "example.zip"
+            for year, compression in ((2026, zipfile.ZIP_STORED), (1980, zipfile.ZIP_DEFLATED)):
+                with self.subTest(year=year, compression=compression):
+                    entry = zipfile.ZipInfo("system.json", date_time=(year, 1, 1, 0, 0, 0))
+                    entry.external_attr = (stat.S_IFREG | 0o644) << 16
+                    with zipfile.ZipFile(archive, "w") as package:
+                        package.writestr(entry, raw, compress_type=compression)
+                    with self.assertRaisesRegex(ValueError, "timestamp|compression"):
+                        check_archive(archive, raw)
