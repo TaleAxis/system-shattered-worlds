@@ -1,0 +1,35 @@
+#!/bin/sh
+# TaleAxis pre-commit
+set -eu
+
+# A shared hooks directory can also serve worktrees that did not opt in.
+git_dir=$(git rev-parse --absolute-git-dir)
+tools="$git_dir/taleaxis-hooks.path"
+[ -f "$tools" ] || exit 0
+PATH="$(cat "$tools"):$PATH"
+export PATH
+git diff --cached --check
+if ! git diff --cached --quiet --diff-filter=ACMRT -- \
+    '.env' '*/.env' '.env.*' '*/.env.*' '*.key' '*.pem' '*.p8' '*.p12' '*.pfx' \
+    ':(exclude).env.example' ':(exclude)*/.env.example'; then
+    echo 'Possible credentials in index. Keep private keys and environment files outside Git.' >&2
+    exit 1
+fi
+
+if git grep -I -q --cached -E -e '^-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' --; then
+    echo 'Private key header in staged files. Remove the key before committing.' >&2
+    exit 1
+else
+    status=$?
+    [ "$status" -eq 1 ] || exit "$status"
+fi
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+GIT_LFS_SKIP_SMUDGE=1 git checkout-index --all --ignore-skip-worktree-bits --prefix="$stage/"
+unset $(git rev-parse --local-env-vars)
+# Give actionlint a repository root without exposing the original worktree.
+git init --quiet --template= "$stage"
+cd "$stage"
+just pre-commit

@@ -8,9 +8,11 @@ from pathlib import Path
 
 MANIFEST = Path(__file__).with_name("system.json")
 FIELDS = {"formatVersion", "id", "name", "revision", "roundSeconds"}
+SYSTEM_ID = "shattered-worlds"
+ROUND_SECONDS = 12
 
 
-def _unique_fields(pairs):
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result = {}
     for key, value in pairs:
         if key in result:
@@ -19,7 +21,7 @@ def _unique_fields(pairs):
     return result
 
 
-def parse_manifest(raw: bytes) -> dict:
+def parse_manifest(raw: bytes) -> dict[str, object]:
     """Match the v1 object accepted by taleaxis_system::System::from_json."""
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_fields)
     if not isinstance(data, dict) or data.keys() != FIELDS:
@@ -30,7 +32,6 @@ def parse_manifest(raw: bytes) -> dict:
         ("roundSeconds", 2**64 - 1),
     ):
         value = data[field]
-        # JSON booleans are Python int subclasses but are never valid counts.
         if type(value) is not int or not 1 <= value <= maximum:
             raise ValueError(f"{field} must be an integer from 1 to {maximum}")
     system_id = data["id"]
@@ -39,17 +40,16 @@ def parse_manifest(raw: bytes) -> dict:
     name = data["name"]
     if not isinstance(name, str) or not name.strip():
         raise ValueError("missing system name")
-    name.encode("utf-8")  # Reject unpaired Unicode surrogates in JSON escapes.
+    name.encode("utf-8")
     return data
 
 
 def build(raw: bytes, directory: Path) -> Path:
     data = parse_manifest(raw)
-    if data["id"] != "shattered-worlds" or data["roundSeconds"] != 12:
-        raise ValueError("expected shattered-worlds with a 12-second round")
+    if data["id"] != SYSTEM_ID or data["roundSeconds"] != ROUND_SECONDS:
+        raise ValueError(f"expected {SYSTEM_ID} with a {ROUND_SECONDS}-second round")
     directory.mkdir(parents=True, exist_ok=True)
-    archive = directory / f"shattered-worlds-r{data['revision']}.zip"
-    # A single allowlisted file, fixed metadata, no dependence on the host compressor.
+    archive = directory / f"{SYSTEM_ID}-r{data['revision']}.zip"
     entry = zipfile.ZipInfo("system.json", date_time=(1980, 1, 1, 0, 0, 0))
     entry.create_system = 3
     entry.external_attr = 0o100644 << 16

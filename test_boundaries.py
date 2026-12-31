@@ -9,7 +9,7 @@ from package_system import MANIFEST, build
 
 
 class BoundaryTests(unittest.TestCase):
-    def test_stdlib_even_inside_functions(self):
+    def test_stdlib_even_inside_functions(self) -> None:
         check_imports("import sys, ast as parser\nfrom pathlib import Path")
         for source in (
             "import json, requests",
@@ -20,7 +20,7 @@ class BoundaryTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 check_imports(source)
 
-    def test_only_original_regular_json_file_is_shipped(self):
+    def test_only_original_regular_json_file_is_shipped(self) -> None:
         raw = MANIFEST.read_bytes()
         with tempfile.TemporaryDirectory() as temp:
             archive = build(raw, Path(temp))
@@ -40,7 +40,7 @@ class BoundaryTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         check_archive(archive, raw)
 
-    def test_archive_with_extra_script_fails(self):
+    def test_archive_with_extra_script_fails(self) -> None:
         raw = MANIFEST.read_bytes()
         with tempfile.TemporaryDirectory() as temp:
             archive = build(raw, Path(temp))
@@ -49,7 +49,7 @@ class BoundaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_archive(archive, raw)
 
-    def test_archive_rejects_variable_timestamps_and_compression(self):
+    def test_archive_rejects_variable_timestamps_and_compression(self) -> None:
         raw = MANIFEST.read_bytes()
         with tempfile.TemporaryDirectory() as temp:
             archive = Path(temp) / "example.zip"

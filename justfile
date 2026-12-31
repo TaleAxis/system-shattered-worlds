@@ -1,6 +1,14 @@
 python := if os() == "windows" { "python" } else { "python3" }
 
-check: lint test package
+check: test-hooks pre-commit
+
+hooks:
+    sh .githooks/install.sh
+
+test-hooks:
+    sh .githooks/test.sh
+
+pre-commit: lint test package
 
 lint:
     ruff check .
