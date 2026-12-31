@@ -7,6 +7,7 @@ trap 'rm -rf "$temp"' EXIT
 unset $(git rev-parse --local-env-vars)
 git init -q --template= "$temp/with space"
 cp -R .githooks "$temp/with space/"
+cp package_system.py ruff.toml system.json "$temp/with space/"
 cd "$temp/with space"
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 mkdir -p .git/hooks
@@ -21,20 +22,24 @@ grep -qx lfs .git/hooks/pre-push
 
 cat > justfile <<'FIXTURE'
 pre-commit:
-    @grep -qx pass input && test ! -e untracked
+    @echo "staged recipe must not run" >&2
+    @exit 1
 FIXTURE
-echo pass > input
-git add input justfile
-echo fail > input
-touch untracked
+echo 'raise RuntimeError("must not run")' > package_system.py
+echo 'raise RuntimeError("must not run")' > test_branch.py
+git add justfile package_system.py test_branch.py system.json
+cp system.json original
+echo '{}' > system.json
 git hook run pre-commit
-grep -qx fail input
-git show :input | grep -qx pass
-test -f untracked
-git add input
-echo pass > input
-if git hook run pre-commit 2>/dev/null; then fail "accepted invalid index"; fi
-git add input
+grep -qx '{}' system.json
+git add system.json
+mv original system.json
+if git hook run pre-commit 2>/dev/null; then fail "accepted invalid staged manifest"; fi
+git add system.json
+echo 'import os' > test_branch.py
+git add test_branch.py
+if git hook run pre-commit >/dev/null 2>&1; then fail "accepted invalid Python"; fi
+git rm -q -f test_branch.py
 echo 'trailing ' > whitespace
 git add whitespace
 if git hook run pre-commit >/dev/null 2>&1; then fail "accepted whitespace"; fi
