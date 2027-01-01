@@ -1,0 +1,9 @@
+[settings]
+cargo.binstall_native = true
+
+[tools]
+just = "1.60.0"
+ruff = "0.17.8"
+actionlint = "1.7.12"
+"cargo:zizmor" = { version = "1.33.1", locked = true }
+"cargo:typos-cli" = { version = "1.53.0", locked = true }

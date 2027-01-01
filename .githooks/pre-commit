@@ -1,0 +1,50 @@
+#!/bin/sh
+# TaleAxis pre-commit
+set -eu
+
+# A shared hooks directory can also serve worktrees that did not opt in.
+git_dir=$(git rev-parse --absolute-git-dir)
+trusted="$git_dir/taleaxis-hooks"
+if [ ! -d "$trusted" ]; then
+    [ ! -e "$git_dir/taleaxis-hooks.path" ] && exit 0
+    echo 'Reinstall the hook from a trusted checkout with just hooks.' >&2
+    exit 1
+fi
+git diff --cached --check
+if ! git diff --cached --quiet --diff-filter=ACMRT -- \
+    '.env' '*/.env' '.env.*' '*/.env.*' '*.key' '*.pem' '*.p8' '*.p12' '*.pfx' \
+    ':(exclude).env.example' ':(exclude)*/.env.example'; then
+    echo 'Possible credentials in index. Keep private keys and environment files outside Git.' >&2
+    exit 1
+fi
+
+if git grep -I -q --cached -E -e '^-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' --; then
+    echo 'Private key header in staged files. Remove the key before committing.' >&2
+    exit 1
+else
+    status=$?
+    [ "$status" -eq 1 ] || exit "$status"
+fi
+
+# Only read blobs. Never check out links, scripts, tool configuration or recipes.
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+git cat-file blob :system.json > "$stage/system.json"
+cp "$trusted/package_system.py" "$stage/"
+"$(cat "$trusted/python")" -I -S "$stage/package_system.py" >/dev/null
+
+ruff=$(cat "$trusted/ruff")
+git ls-files --stage -- '*.py' > "$stage/files"
+while read -r mode oid slot name; do
+    case "$mode:$slot" in
+        100644:0|100755:0) ;;
+        *) echo "Expected regular Python file: $name" >&2; exit 1 ;;
+    esac
+    git cat-file blob "$oid" > "$stage/source.py"
+    if ! "$ruff" check --quiet --no-cache --config "$trusted/ruff.toml" "$stage/source.py" ||
+       ! "$ruff" format --quiet --check --no-cache --config "$trusted/ruff.toml" "$stage/source.py"; then
+        echo "Ruff failed on staged $name" >&2
+        exit 1
+    fi
+done < "$stage/files"

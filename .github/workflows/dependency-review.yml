@@ -13,8 +13,33 @@ jobs:
     timeout-minutes: 10
     steps:
       # The API compares both revisions without checking out code from forks.
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      - id: review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: low
           fail-on-scopes: runtime, development, unknown
           comment-summary-in-pr: never
+          show-patched-versions: true
+      - name: Prioritize new advisories by severity and scope
+        if: failure() && steps.review.outputs.vulnerable-changes != '' && steps.review.outputs.vulnerable-changes != '[]'
+        env:
+          FINDINGS: ${{ steps.review.outputs.vulnerable-changes }}
+        shell: python
+        run: |
+          import json, os, re
+
+          severity = ("critical", "high", "moderate", "low")
+          scope = ("runtime", "unknown", "development")
+          rows = set()
+          for change in json.loads(os.environ["FINDINGS"]):
+              for advisory in change["vulnerabilities"]:
+                  key = advisory["advisory_ghsa_id"]
+                  if re.fullmatch(r"GHSA-[a-z0-9-]+", key):
+                      rows.add((severity.index(advisory["severity"]),
+                                scope.index(change.get("scope") or "unknown"), key))
+          if rows:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+                  print("### Review order by severity and dependency scope\n", file=report)
+                  for level, area, key in sorted(rows):
+                      print(f"- {severity[level]} · {scope[area]} · "
+                            f"[{key}](https://github.com/advisories/{key})", file=report)
